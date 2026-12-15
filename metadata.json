@@ -1,0 +1,6 @@
+{
+  "name": "Metro Shoes",
+  "description": "Ladies' footwear, handbags, and leather accessories curated for Pakistan (PKR) and the United Kingdom (GBP).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
