@@ -7,7 +7,7 @@ export const REGION_CONFIGS: Record<RegionCode, RegionConfig> = {
     shortLabel: 'Pakistan (PKR)',
     currency: 'PKR',
     symbol: 'Rs',
-    freeShippingThreshold: 15000,
+    freeShippingThreshold: 10000,
     deliveryEstimate: '2–4 business days across Lahore, Karachi & Islamabad',
   },
   UK: {
@@ -16,7 +16,7 @@ export const REGION_CONFIGS: Record<RegionCode, RegionConfig> = {
     shortLabel: 'United Kingdom (GBP)',
     currency: 'GBP',
     symbol: '£',
-    freeShippingThreshold: 75,
+    freeShippingThreshold: 100,
     deliveryEstimate: '1–3 business days via Royal Mail Tracked',
   },
 };
@@ -106,7 +106,7 @@ export interface AvailabilityInfo {
   label: string;
 }
 
-export const LOW_STOCK_THRESHOLD = 3;
+export const LOW_STOCK_THRESHOLD = 5;
 
 export function getAvailabilityFromCount(availableCount: number): AvailabilityInfo {
   if (availableCount <= 0) {

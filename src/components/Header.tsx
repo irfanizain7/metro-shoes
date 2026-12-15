@@ -14,6 +14,9 @@ interface HeaderProps {
   onNavigateCategory: (category: CategorySlug) => void;
   onRegionChange: (region: RegionCode) => void;
   onOpenBag: () => void;
+  userName: string | null;
+  onSignIn: () => void;
+  onSignOut: () => void;
 }
 
 const NAV_ITEMS: Array<{ label: string; slug: CategorySlug }> = [
@@ -32,6 +35,9 @@ export function Header({
   onNavigateCategory,
   onRegionChange,
   onOpenBag,
+  userName,
+  onSignIn,
+  onSignOut,
 }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const regionConfig = getRegionConfig(region);
@@ -58,7 +64,7 @@ export function Header({
             <span>
               Complimentary delivery over{' '}
               <strong className="font-medium text-white tabular-nums">
-                {region === 'PK' ? 'Rs 15,000.00' : '£75.00'}
+                {region === 'PK' ? 'Rs 10,000.00' : '£100.00'}
               </strong>
             </span>
           </p>
@@ -151,6 +157,23 @@ export function Header({
 
           {/* Zone 3: Primary Action (Shopping Bag) + Mobile Menu Toggle */}
           <div className="flex items-center gap-3 shrink-0">
+            {userName ? (
+              <button
+                type="button"
+                onClick={onSignOut}
+                className="hidden sm:inline text-xs text-[#171614] underline cursor-pointer whitespace-nowrap"
+              >
+                Hi, {userName.split(' ')[0]} · Sign out
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onSignIn}
+                className="text-xs sm:text-sm font-medium text-[#171614] underline cursor-pointer whitespace-nowrap"
+              >
+                Sign in
+              </button>
+            )}
             <button
               type="button"
               onClick={onOpenBag}

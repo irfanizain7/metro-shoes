@@ -1,8 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
-import type { CartItem, Product, RegionCode } from '../types/store';
+import type { CartItem, Product, Quote, RegionCode } from '../types/store';
 import {
-  calculateShippingRemaining,
   formatPrice,
   getAvailableStock,
   getRegionConfig,
@@ -40,6 +39,29 @@ export function BagDrawer({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
+  const [quote, setQuote] = useState<Quote | null>(null);
+
+  useEffect(() => {
+    if (!isOpen || items.length === 0) {
+      setQuote(null);
+      return;
+    }
+    const controller = new AbortController();
+    fetch('/api/quote/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        region,
+        items: items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })),
+      }),
+      signal: controller.signal,
+    })
+      .then((r) => r.json())
+      .then(setQuote)
+      .catch(() => {});
+    return () => controller.abort();
+  }, [isOpen, items, region]);
+
   if (!isOpen) return null;
 
   const regionConfig = getRegionConfig(region);
@@ -62,8 +84,6 @@ export function BagDrawer({
     })
     .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
 
-  const subtotal = enrichedItems.reduce((sum, item) => sum + item.lineTotal, 0);
-  const shippingRemaining = calculateShippingRemaining(subtotal, region);
 
   return (
     <div
@@ -101,9 +121,9 @@ export function BagDrawer({
         </div>
 
         {/* Free Shipping Progress */}
-        {enrichedItems.length > 0 && (
+        {enrichedItems.length > 0 && quote && (
           <div className="px-6 py-3 bg-[#F3F1ED] border-b border-[#E5E2DC] text-xs text-[#171614]">
-            {shippingRemaining === 0 ? (
+            {quote.amountToFreeDelivery === 0 ? (
               <span className="font-semibold text-[#166534]">
                 You qualify for complimentary {regionConfig.name} delivery.
               </span>
@@ -111,7 +131,7 @@ export function BagDrawer({
               <span>
                 Add{' '}
                 <strong className="font-semibold tabular-nums">
-                  {formatPrice(shippingRemaining, region)}
+                  {formatPrice(quote.amountToFreeDelivery, region)}
                 </strong>{' '}
                 more for complimentary {regionConfig.name} delivery.
               </span>
@@ -218,16 +238,49 @@ export function BagDrawer({
 
         {/* Footer Totals */}
         {enrichedItems.length > 0 && (
-          <div className="px-6 py-5 border-t border-[#E5E2DC] bg-white space-y-4">
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-[#5C5852]">Subtotal ({regionConfig.currency})</span>
-              <span className="text-lg font-semibold text-[#171614] tabular-nums">
-                {formatPrice(subtotal, region)}
-              </span>
-            </div>
-            <p className="text-xs text-[#5C5852]">
-              Prototype bag preview — checkout is disabled in this mock-data build.
-            </p>
+          <div className="px-6 py-5 border-t border-[#E5E2DC] bg-white space-y-3">
+            {quote ? (
+              <dl className="space-y-1.5 text-sm tabular-nums">
+                <div className="flex justify-between">
+                  <dt className="text-[#5C5852]">Goods</dt>
+                  <dd>{formatPrice(quote.goodsFull + quote.goodsSale, region)}</dd>
+                </div>
+                {quote.bundle > 0 && (
+                  <div className="flex justify-between text-[#166534]">
+                    <dt>Bundle offer</dt>
+                    <dd>−{formatPrice(quote.bundle, region)}</dd>
+                  </div>
+                )}
+                {quote.loyalty > 0 && (
+                  <div className="flex justify-between text-[#166534]">
+                    <dt>Loyalty discount</dt>
+                    <dd>−{formatPrice(quote.loyalty, region)}</dd>
+                  </div>
+                )}
+                {quote.promo > 0 && (
+                  <div className="flex justify-between text-[#166534]">
+                    <dt>Promo code</dt>
+                    <dd>−{formatPrice(quote.promo, region)}</dd>
+                  </div>
+                )}
+                <div className="flex justify-between">
+                  <dt className="text-[#5C5852]">Delivery</dt>
+                  <dd>{quote.delivery === 0 ? 'Free' : formatPrice(quote.delivery, region)}</dd>
+                </div>
+                <div className="flex justify-between text-lg font-semibold border-t border-[#E5E2DC] pt-2">
+                  <dt>Total ({quote.currency})</dt>
+                  <dd>{formatPrice(quote.total, region)}</dd>
+                </div>
+                <p className="text-xs text-[#5C5852]">
+                  Includes {region === 'PK' ? 'sales tax' : 'VAT'} of {formatPrice(quote.taxIncluded, region)}
+                </p>
+                {quote.errors.map((e) => (
+                  <p key={e} role="alert" className="text-xs text-[#881337]">{e}</p>
+                ))}
+              </dl>
+            ) : (
+              <p className="text-sm text-[#5C5852]">Calculating your total…</p>
+            )}
             <button
               type="button"
               onClick={onClose}

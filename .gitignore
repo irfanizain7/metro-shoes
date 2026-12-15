@@ -9,3 +9,4 @@ coverage/
 .env
 venv/
 __pycache__/
+notifications.log

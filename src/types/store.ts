@@ -68,3 +68,19 @@ export interface RegionConfig {
   freeShippingThreshold: number;
   deliveryEstimate: string;
 }
+
+export interface Quote {
+  currency: CurrencyCode;
+  goodsFull: number;
+  goodsSale: number;
+  bundle: number;
+  loyalty: number;
+  promo: number;
+  goodsAfter: number;
+  delivery: number;
+  codFee: number;
+  total: number;
+  taxIncluded: number;
+  amountToFreeDelivery: number;
+  errors: string[];
+}

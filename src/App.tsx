@@ -1,11 +1,11 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AuthModal, type AuthMode } from './components/AuthModal';
 import { BagDrawer } from './components/BagDrawer';
 import { CategoryListingPage } from './components/CategoryListingPage';
 import { Footer } from './components/Footer';
 import { type ActivePage, Header } from './components/Header';
 import { HomePage } from './components/HomePage';
 import { ProductDetailModal } from './components/ProductDetailModal';
-import { PRODUCTS } from './data/products';
 import type {
   CartItem,
   CategorySlug,
@@ -16,9 +16,63 @@ import type {
   SortOption,
 } from './types/store';
 import { INITIAL_FILTER_STATE } from './utils/catalog';
+import { type AuthUser, apiRequest, getToken, setToken } from './utils/auth';
 import { getAvailableStock, getRegionConfig } from './utils/pricing';
 
 export default function App() {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+
+  useEffect(() => {
+    fetch('/api/products/')
+      .then((r) => {
+        if (!r.ok) throw new Error(`Server returned ${r.status}`);
+        return r.json();
+      })
+      .then(setProducts)
+      .catch(() => setLoadError('We could not load the catalogue. Please try again shortly.'))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<AuthMode>('login');
+  const [resetToken, setResetToken] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (getToken()) {
+      apiRequest('/api/auth/me/').then((r) => {
+        if (r.ok) setUser(r.data.user);
+        else if (r.status === 401) setToken(null);
+      }).catch(() => {});
+    }
+    const reset = new URLSearchParams(window.location.search).get('reset');
+    if (reset) {
+      setResetToken(reset);
+      setAuthMode('reset');
+      setAuthOpen(true);
+    }
+  }, []);
+
+  const openAuth = (mode: AuthMode = 'login') => {
+    setAuthMode(mode);
+    setAuthOpen(true);
+  };
+
+  const handleAuthenticated = (u: AuthUser, token: string) => {
+    setToken(token);
+    setUser(u);
+    setRegion(u.region);
+    setLiveAnnouncement(`Signed in as ${u.fullName}.`);
+  };
+
+  const handleSignOut = () => {
+    setToken(null);
+    setUser(null);
+    setLiveAnnouncement('Signed out.');
+  };
+
   const [activePage, setActivePage] = useState<ActivePage>('home');
   const [activeCategory, setActiveCategory] = useState<CategorySlug>('all');
   const [region, setRegion] = useState<RegionCode>('PK');
@@ -63,7 +117,7 @@ export default function App() {
   }, []);
 
   const handleAddToBag = useCallback((product: Product, variant: ProductVariant) => {
-    const maxAvail = getAvailableStock(variant);
+    const maxAvail = Math.min(getAvailableStock(variant), 5);
     if (maxAvail <= 0) return;
 
     setBagItems((prev) => {
@@ -86,15 +140,15 @@ export default function App() {
       prev
         .map((item) => {
           if (item.variantId !== variantId) return item;
-          const product = PRODUCTS.find((p) => p.id === item.productId);
+          const product = products.find((p) => p.id === item.productId);
           const variant = product?.variants.find((v) => v.id === variantId);
-          const maxAvail = variant ? getAvailableStock(variant) : 99;
+          const maxAvail = variant ? Math.min(getAvailableStock(variant), 5) : 5;
           const nextQty = Math.min(maxAvail, item.quantity + delta);
           return nextQty <= 0 ? null : { ...item, quantity: nextQty };
         })
         .filter((item): item is CartItem => item !== null)
     );
-  }, []);
+  }, [products]);
 
   const handleRemoveBagItem = useCallback((variantId: string) => {
     setBagItems((prev) => prev.filter((item) => item.variantId !== variantId));
@@ -119,12 +173,19 @@ export default function App() {
         onNavigateCategory={handleNavigateCategory}
         onRegionChange={handleRegionChange}
         onOpenBag={() => setBagOpen(true)}
+        userName={user?.fullName ?? null}
+        onSignIn={() => openAuth('login')}
+        onSignOut={handleSignOut}
       />
 
       <main id="main-content" className="flex-1">
-        {activePage === 'home' ? (
+        {loading ? (
+          <p className="p-12 text-center">Loading the collection…</p>
+        ) : loadError ? (
+          <p className="p-12 text-center text-red-700" role="alert">{loadError}</p>
+        ) : activePage === 'home' ? (
           <HomePage
-            products={PRODUCTS}
+            products={products}
             region={region}
             onNavigateCategory={handleNavigateCategory}
             onSelectProduct={(product, variantId) =>
@@ -134,7 +195,7 @@ export default function App() {
           />
         ) : (
           <CategoryListingPage
-            products={PRODUCTS}
+            products={products}
             activeCategory={activeCategory}
             region={region}
             filters={filters}
@@ -170,12 +231,21 @@ export default function App() {
       <BagDrawer
         isOpen={bagOpen}
         items={bagItems}
-        products={PRODUCTS}
+        products={products}
         region={region}
         onClose={() => setBagOpen(false)}
         onUpdateQuantity={handleUpdateBagQuantity}
         onRemoveItem={handleRemoveBagItem}
         onBrowseCatalog={() => handleNavigateCategory('all')}
+      />
+
+      <AuthModal
+        isOpen={authOpen}
+        initialMode={authMode}
+        resetToken={resetToken}
+        defaultRegion={region}
+        onClose={() => setAuthOpen(false)}
+        onAuthenticated={handleAuthenticated}
       />
     </div>
   );
