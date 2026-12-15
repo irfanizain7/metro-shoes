@@ -31,7 +31,7 @@ export function setToken(token: string | null): void {
 
 export async function apiRequest(
   path: string,
-  method: 'GET' | 'POST' | 'PUT' = 'GET',
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET',
   body?: unknown
 ): Promise<{ ok: boolean; status: number; data: any }> {
   const token = getToken();

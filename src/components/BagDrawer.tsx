@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
+import { getToken } from '../utils/auth';
 import type { CartItem, Product, Quote, RegionCode } from '../types/store';
 import {
   formatPrice,
@@ -18,6 +19,7 @@ interface BagDrawerProps {
   onUpdateQuantity: (variantId: string, delta: number) => void;
   onRemoveItem: (variantId: string) => void;
   onBrowseCatalog: () => void;
+  onCheckout: () => void;
 }
 
 export function BagDrawer({
@@ -29,6 +31,7 @@ export function BagDrawer({
   onUpdateQuantity,
   onRemoveItem,
   onBrowseCatalog,
+  onCheckout,
 }: BagDrawerProps) {
   useEffect(() => {
     if (!isOpen) return;
@@ -49,7 +52,10 @@ export function BagDrawer({
     const controller = new AbortController();
     fetch('/api/quote/', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(getToken() ? { Authorization: `Token ${getToken()}` } : {}),
+      },
       body: JSON.stringify({
         region,
         items: items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })),
@@ -283,8 +289,16 @@ export function BagDrawer({
             )}
             <button
               type="button"
+              onClick={onCheckout}
+              disabled={!quote || quote.errors.length > 0}
+              className="w-full py-3 bg-[#171614] text-[#FAF9F7] text-sm font-semibold rounded-md hover:bg-[#7D2036] transition-colors min-h-[44px] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            >
+              Checkout
+            </button>
+            <button
+              type="button"
               onClick={onClose}
-              className="w-full py-3 bg-[#171614] text-[#FAF9F7] text-sm font-semibold rounded-md hover:bg-[#7D2036] transition-colors min-h-[44px] cursor-pointer"
+              className="w-full py-2 text-sm underline text-[#171614] cursor-pointer"
             >
               Continue Browsing
             </button>

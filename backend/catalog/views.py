@@ -6,8 +6,9 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from core.models import Setting
-from core.pricing import DEFAULTS, Line, q2, quote
-from .models import Product, Variant
+from core.pricing import DEFAULTS, q2
+from orders.services import OrderError, build_quote, optional_user, read_rate_lock
+from .models import Product
 
 
 def product_list(request):
@@ -63,28 +64,23 @@ def quote_view(request):
         body = json.loads(request.body)
         region = body.get("region", "PK")
         items = body.get("items", [])
-        if region not in ("PK", "UK"):
-            raise ValueError("Unknown region")
-        ids = [int(i["variantId"]) for i in items]
+        payment = body.get("paymentMethod", "card")
+        if region not in ("PK", "UK") or payment not in ("card", "cod", "bank"):
+            raise ValueError("Unknown region or payment method")
+        for i in items:
+            int(i["variantId"]), int(i["quantity"])
     except (ValueError, TypeError, KeyError):
         return JsonResponse({"errors": ["Invalid request."]}, status=400)
 
-    setting = Setting.objects.first()
-    rate = setting.exchange_rate if setting else Decimal("375")
+    rate_override = None
+    if body.get("rateLock"):
+        try:
+            rate_override = read_rate_lock(body["rateLock"])
+        except OrderError as e:
+            return JsonResponse({"errors": [e.message]}, status=409)
 
-    variants = {
-        v.pk: v for v in Variant.objects.filter(pk__in=ids).select_related("product")
-    }
-    lines = []
-    for i in items:
-        v = variants.get(int(i["variantId"]))
-        if v is None:
-            continue
-        qty = max(1, min(int(i["quantity"]), 5))  # A5: max 5 per variant
-        lines.append(Line(v.product.category, v.price_pkr, qty, v.sale_price_pkr))
-
-    result = quote(lines, region, rate)
-
+    user = optional_user(request)
+    result, _, _, rate = build_quote(user, region, items, body.get("promoCode", ""), payment, rate_override)
     free_at = DEFAULTS["delivery"][region][-1][0]
     remaining = max(Decimal("0"), free_at - result.goods_after)
 
@@ -101,5 +97,19 @@ def quote_view(request):
         "total": float(result.total),
         "taxIncluded": float(result.tax_included),
         "amountToFreeDelivery": float(q2(remaining)),
+        "rate": float(rate),
         "errors": result.errors,
     })
+
+
+@csrf_exempt
+@require_POST
+def client_error_view(request):
+    """The browser reports problems it could not show to the user (NFR6)."""
+    from core.errors import log_error
+    try:
+        body = json.loads(request.body)
+        log_error("Browser: " + str(body.get("message", ""))[:300], str(body.get("details", ""))[:2000])
+    except (ValueError, TypeError):
+        return JsonResponse({"ok": False}, status=400)
+    return JsonResponse({"ok": True})

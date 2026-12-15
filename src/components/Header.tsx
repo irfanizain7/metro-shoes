@@ -17,6 +17,9 @@ interface HeaderProps {
   userName: string | null;
   onSignIn: () => void;
   onSignOut: () => void;
+  onOpenOrders: () => void;
+  isStaff: boolean;
+  onOpenStaff: () => void;
 }
 
 const NAV_ITEMS: Array<{ label: string; slug: CategorySlug }> = [
@@ -38,6 +41,9 @@ export function Header({
   userName,
   onSignIn,
   onSignOut,
+  onOpenOrders,
+  isStaff,
+  onOpenStaff,
 }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const regionConfig = getRegionConfig(region);
@@ -157,6 +163,24 @@ export function Header({
 
           {/* Zone 3: Primary Action (Shopping Bag) + Mobile Menu Toggle */}
           <div className="flex items-center gap-3 shrink-0">
+            {isStaff && (
+              <button
+                type="button"
+                onClick={onOpenStaff}
+                className="text-xs font-semibold text-[#7D2036] underline cursor-pointer whitespace-nowrap"
+              >
+                Staff
+              </button>
+            )}
+            {userName && !isStaff && (
+              <button
+                type="button"
+                onClick={onOpenOrders}
+                className="hidden sm:inline text-xs text-[#171614] underline cursor-pointer whitespace-nowrap"
+              >
+                My orders
+              </button>
+            )}
             {userName ? (
               <button
                 type="button"

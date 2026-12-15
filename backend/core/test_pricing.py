@@ -1,5 +1,5 @@
 from decimal import Decimal as D
-from pricing import Line, Promo, quote
+from core.pricing import Line, Promo, quote
 
 def test_example_1_pakistan_silver():
     q = quote([Line("Shoes", D("8500"), 1), Line("Handbags", D("12000"), 1),
